@@ -99,6 +99,9 @@ const boldWeight = (el: HtmlEl) => {
   return w === 'bold' || w === 'bolder' || parseInt(w, 10) >= 600;
 };
 
+export const FONT_FAMILIES = ['serif', 'sans-serif', 'monospace', 'cursive'] as const;
+export const FONT_SIZES = ['12px', '14px', '16px', '18px', '24px', '32px'] as const;
+
 const marks: MarkSpec[] = [
   {
     type: 'link',
@@ -163,6 +166,23 @@ const marks: MarkSpec[] = [
     toMarkdown: () => ['<mark>', '</mark>'],
   },
   simpleMark('code', 'code', ['`', '`'], [{ tag: 'code' }, { tag: 'kbd' }, { tag: 'tt' }, { tag: 'samp' }], 40),
+  {
+    // only re-imported from our own export: pasted documents set a size on every span
+    type: 'fontSize',
+    rank: 32,
+    attrs: { size: { validate: (x) => (typeof x === 'string' && /^\d{1,3}(\.\d)?(px|pt|em|rem|%)$/.test(x) ? x : undefined) } },
+    parseHTML: [{ tag: 'span', match: (el) => !!el.attrs['data-font-size'], getAttrs: (el) => ({ size: el.attrs['data-font-size'] }), priority: 60 }],
+    toHTML: (x) => [`<span data-font-size="${esc(x.size)}" style="font-size:${esc(x.size)}">`, '</span>'],
+    toMarkdown: () => ['', ''],
+  },
+  {
+    type: 'fontFamily',
+    rank: 33,
+    attrs: { family: { validate: v.enumOf(...FONT_FAMILIES) } },
+    parseHTML: [{ tag: 'span', match: (el) => !!el.attrs['data-font-family'], getAttrs: (el) => ({ family: el.attrs['data-font-family'] }), priority: 60 }],
+    toHTML: (x) => [`<span data-font-family="${esc(x.family)}" style="font-family:${esc(x.family)}">`, '</span>'],
+    toMarkdown: () => ['', ''],
+  },
 ];
 
 function linkPrompt(editor: Editor): boolean {
@@ -232,6 +252,16 @@ export const baseExtension: Extension = {
   marks,
   commands: {
     ...coreCommands,
+    /** Remove all content (one undoable edit), leaving a single empty paragraph. */
+    clearDocument: (editor) => {
+      if (editor.readOnly) return false;
+      const para = editor.schema.create('paragraph');
+      return editor.update((tr) => {
+        tr.removeAt('root', 0, editor.doc.blocks.length);
+        tr.insert('root', 0, [para]);
+        tr.select(textSel(para.id, 0));
+      });
+    },
     /** Escape in block mode: turn a text selection into a block selection. */
     selectCurrentBlock: (editor) => {
       const b = focusBlock(editor);
@@ -328,6 +358,26 @@ export const baseExtension: Extension = {
     { id: 'link', group: 'marks', label: 'link', icon: 'link', run: (e) => void linkPrompt(e), active: (e) => isMarkActive(e, 'link') || markValue(e, 'link') !== undefined, shortcut: 'Mod-k', floating: true, order: 25 },
     markButton('sub', 'sub', 'Mod-,', 26, false),
     markButton('sup', 'sup', 'Mod-.', 27, false),
+    {
+      id: 'fontSize',
+      group: 'font',
+      label: 'fontSize',
+      type: 'select',
+      options: [{ value: '', label: 'fontSize.default' }, ...FONT_SIZES.map((s) => ({ value: s, label: s }))],
+      value: (e) => markValue(e, 'fontSize')?.size ?? '',
+      run: (e, size: string) => void (size ? e.exec('setMark', 'fontSize', { size }) : e.exec('unsetMark', 'fontSize')),
+      order: 28,
+    },
+    {
+      id: 'fontFamily',
+      group: 'font',
+      label: 'fontFamily',
+      type: 'select',
+      options: [{ value: '', label: 'fontFamily.default' }, ...FONT_FAMILIES.map((s) => ({ value: s, label: s }))],
+      value: (e) => markValue(e, 'fontFamily')?.family ?? '',
+      run: (e, family: string) => void (family ? e.exec('setMark', 'fontFamily', { family }) : e.exec('unsetMark', 'fontFamily')),
+      order: 29,
+    },
     { id: 'color', group: 'color', label: 'textColor', icon: 'color', type: 'color', value: (e) => markValue(e, 'color')?.color ?? '', run: (e, c: string) => void (c ? e.exec('setMark', 'color', { color: c }) : e.exec('unsetMark', 'color')), order: 30 },
     { id: 'highlight', group: 'color', label: 'highlight', icon: 'highlight', type: 'color', value: (e) => markValue(e, 'highlight')?.color ?? '', run: (e, c: string) => void (c ? e.exec('setMark', 'highlight', { color: c }) : e.exec('unsetMark', 'highlight')), floating: true, order: 31 },
     ...(['left', 'center', 'right', 'justify'] as const).map(
@@ -349,6 +399,8 @@ export const baseExtension: Extension = {
     { id: 'indent', group: 'indent', label: 'indent', icon: 'indent', command: 'indent', shortcut: 'Tab', order: 61 },
     { id: 'divider', group: 'insert', label: 'block.divider', icon: 'divider', command: 'insertBlock', args: ['divider'], order: 72 },
     { id: 'clear', group: 'clear', label: 'clearFormatting', icon: 'clear', command: 'clearFormatting', shortcut: 'Mod-\\', order: 90 },
+    // opens the find panel of the default UI; disabled when no find panel is mounted
+    { id: 'find', group: 'find', label: 'find.title', icon: 'search', shortcut: 'Mod-f', run: (e) => void e.emit('ui:find'), enabled: (e) => e.hasListener('ui:find'), order: 95 },
   ],
   slashItems: [
     textSlash('paragraph', 'Text', 'paragraph', undefined, ['paragraph', 'plain', 'p'], 'text', 1, 'Plain text'),
@@ -389,6 +441,12 @@ export const baseExtension: Extension = {
     'link.remove': 'Remove link',
     'link.open': 'Open link',
     textColor: 'Text color',
+    fontSize: 'Font size',
+    fontFamily: 'Font family',
+    'font.default': 'Default',
+    // what the two dropdowns show while nothing is set: their name, not twice "Default"
+    'fontSize.default': 'Size',
+    'fontFamily.default': 'Font',
     highlight: 'Highlight',
     'color.none': 'Default',
     'align.left': 'Align left',
@@ -398,6 +456,14 @@ export const baseExtension: Extension = {
     indent: 'Indent',
     outdent: 'Outdent',
     clearFormatting: 'Clear formatting',
+    'find.title': 'Find and replace',
+    'notice.close': 'Dismiss',
+    'notice.noUpload': 'Files cannot be added here: uploads are not set up. Use a link instead.',
+    'notice.badUrl': 'That address is not a valid link.',
+    'notice.uploadFailed': 'Upload failed: {name}. Use Retry on the file to try again.',
+    'notice.tooLarge': '{name} is too large to upload.',
+    'notice.badType': '{name} is not a supported file type.',
+    'comment.unavailable': 'Comments are not available in this editor.',
     'action.duplicate': 'Duplicate',
     'action.delete': 'Delete',
     'action.moveUp': 'Move up',
@@ -412,6 +478,10 @@ export const baseExtension: Extension = {
     'slash.label': 'Insert block',
     placeholder: 'Write something…',
     'placeholder.block': "Type '/' for commands",
+    'placeholder.todo': 'To-do',
+    'placeholder.list': 'List',
+    'placeholder.heading': 'Heading',
+    'placeholder.quote': 'Quote',
     'unknown.block': 'Unsupported content',
     'unknown.hint': 'This block needs an extension that is not installed. Its data is preserved.',
     editor: 'Rich text editor',
@@ -1229,7 +1299,7 @@ const pageNodes: NodeSpec[] = [
     kind: 'container',
     isolating: true,
     parents: ['doc'],
-    attrs: { title: { default: '', validate: v.str(200) } },
+    attrs: { title: { default: '', validate: v.str(200) }, parent: { validate: (x: any) => (typeof x === 'string' && /^[\w:.-]{1,64}$/.test(x) ? x : undefined) } },
     parseHTML: [{ tag: 'section', match: (el) => el.attrs['data-page'] !== undefined, getAttrs: (el) => ({ title: el.attrs['data-title'] ?? el.attrs['data-page'] ?? '' }), priority: 70 }],
     toHTML: (b, c) => `<section${c.id(b)} data-page="" data-title="${esc(b.attrs?.title ?? '')}">${c.children(b)}</section>`,
     toMarkdown: (b, c) => `<!-- page: ${String(b.attrs?.title ?? '').replace(/--/g, '—')} -->\n\n${c.children(b)}`,
@@ -1265,6 +1335,36 @@ function setActive(editor: Editor, id: string | null): void {
   st.active = id;
   editor.emit('page', { id });
   editor.emit('update');
+}
+/** Parent page of a sub-page (null for top-level pages or when the parent no longer exists). */
+export function parentPage(editor: Editor, page: Block): Block | null {
+  const p = page.attrs.parent ? editor.doc.get(page.attrs.parent) : null;
+  return p && p.type === 'page' && p !== page ? p : null;
+}
+/** Ancestors of a page from the top level down, ending with the page itself (breadcrumbs). */
+export function pagePath(editor: Editor, id: string): Block[] {
+  const out: Block[] = [];
+  let cur = editor.doc.get(id) ?? null;
+  for (let guard = 0; cur && cur.type === 'page' && guard < 32 && !out.includes(cur); guard++) {
+    out.unshift(cur);
+    cur = parentPage(editor, cur);
+  }
+  return out;
+}
+export const pageDepth = (editor: Editor, page: Block): number => pagePath(editor, page.id).length - 1;
+/** Pages in tree order (each page followed by its sub-pages) with their depth. */
+export function pageTree(editor: Editor): { page: Block; depth: number }[] {
+  const pages = getPages(editor);
+  const out: { page: Block; depth: number }[] = [];
+  const walk = (parent: Block | null, depth: number) => {
+    for (const p of pages) if (parentPage(editor, p) === parent && !out.some((o) => o.page === p)) {
+      out.push({ page: p, depth });
+      if (depth < 32) walk(p, depth + 1);
+    }
+  };
+  walk(null, 0);
+  for (const p of pages) if (!out.some((o) => o.page === p)) out.push({ page: p, depth: 0 }); // cycles in hostile data
+  return out;
 }
 function nextTitle(editor: Editor): string {
   const used = new Set(getPages(editor).map((p) => p.attrs.title));
@@ -1322,6 +1422,8 @@ export const pagesExtension: Extension = {
       const idx = pages.indexOf(page);
       const next = pages[idx + 1] ?? pages[idx - 1];
       const ok = editor.update((tr) => {
+        // sub-pages of a removed page move up one level
+        for (const p of pages) if (p.attrs.parent === page.id) tr.setAttrs(p.id, { parent: page.attrs.parent });
         tr.remove(page.id);
         const t = firstTextBlock(editor.doc, editor.schema, next);
         if (t) tr.select(textSel(t.id, 0));
@@ -1329,10 +1431,49 @@ export const pagesExtension: Extension = {
       if (ok) setActive(editor, next.id);
       return ok;
     },
+    /** Add a page nested under another page (default: the active one). */
+    addSubPage: (editor, parentId?: string, title?: string) => {
+      if (editor.readOnly) return false;
+      if (!getPages(editor).length && !editor.exec('enablePages')) return false;
+      const parent = (parentId && editor.doc.get(parentId)) || activePage(editor);
+      if (!parent || parent.type !== 'page') return false;
+      // placed after the parent's last descendant so document order follows the tree
+      const tree = pageTree(editor);
+      const at = tree.findIndex((x) => x.page === parent);
+      let last = parent;
+      for (let i = at + 1; i < tree.length && tree[i].depth > tree[at].depth; i++) last = tree[i].page;
+      const page = editor.schema.create('page', { title: title ?? nextTitle(editor), parent: parent.id });
+      const ok = editor.update((tr) => {
+        tr.insert('root', last.index + 1, [page]);
+        const t = firstTextBlock(editor.doc, editor.schema, editor.doc.get(page.id)!);
+        if (t) tr.select(textSel(t.id, 0));
+      });
+      if (ok) setActive(editor, page.id);
+      return ok;
+    },
+    /** Nest a page under another one, or make it top-level with `null`. Cycles are refused. */
+    setPageParent: (editor, id: string, parentId: string | null) => {
+      const page = editor.doc.get(id);
+      if (editor.readOnly || !page || page.type !== 'page') return false;
+      if (parentId) {
+        const parent = editor.doc.get(parentId);
+        if (!parent || parent.type !== 'page' || pagePath(editor, parentId).some((p) => p.id === id)) return false;
+      }
+      return editor.update((tr) => void tr.setAttrs(id, { parent: parentId ?? undefined }));
+    },
     renamePage: (editor, id: string, title: string) => {
       const page = editor.doc.get(id);
       if (editor.readOnly || !page || page.type !== 'page') return false;
-      return editor.update((tr) => void tr.setAttrs(id, { title: String(title).slice(0, 200) }));
+      const next = String(title).slice(0, 200);
+      return editor.update((tr) => {
+        tr.setAttrs(id, { title: next });
+        for (const b of [...editor.doc.descendants()]) {
+          if (!b.content?.some((c) => 'atom' in c && c.atom === 'page_link' && c.attrs?.page === id)) continue;
+          const content = b.content.map((c) => ('atom' in c && c.atom === 'page_link' && c.attrs?.page === id ? { ...c, attrs: { ...c.attrs, title: next } } : c));
+          tr.step({ t: 'text', id: b.id, from: 0, to: b.length, insert: content });
+        }
+        tr.select(editor.selection);
+      });
     },
     movePage: (editor, id: string, index: number) => {
       const page = editor.doc.get(id);
@@ -1432,6 +1573,9 @@ export const pagesExtension: Extension = {
     'pages.view.tabs': 'One page at a time',
     'pages.view.paged': 'All pages',
     'pages.count': 'Page {n} of {total}',
+    'pages.addSub': 'Add sub-page',
+    'pages.toTop': 'Move to top level',
+    'pages.breadcrumbs': 'Page path',
   },
   // a paged document holds only pages at the top level
   normalize: (tr) => {
@@ -1479,6 +1623,7 @@ void newId;
 declare module './editor' {
   interface Commands {
     selectCurrentBlock(): boolean;
+    clearDocument(): boolean;
     insertColumns(count?: number): boolean;
     toggleOpen(id?: string): boolean;
     insertImage(attrs: Attrs): boolean;
@@ -1490,6 +1635,8 @@ declare module './editor' {
     addPage(title?: string, afterId?: string): boolean;
     removePage(id?: string): boolean;
     renamePage(id: string, title: string): boolean;
+    addSubPage(parentId?: string, title?: string): boolean;
+    setPageParent(id: string, parentId: string | null): boolean;
     movePage(id: string, index: number): boolean;
     duplicatePage(id?: string): boolean;
     setActivePage(id: string): boolean;
