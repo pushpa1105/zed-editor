@@ -69,6 +69,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: pnpm --filter @buffmomo/zeditor exec playwright install --with-deps chromium
       - run: pnpm pack:verify
       - run: pnpm build:examples
       - run: pnpm site

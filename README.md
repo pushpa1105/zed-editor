@@ -22,30 +22,30 @@ pnpm build
 pnpm playground        # http://127.0.0.1:4173/
 ```
 
-| URL | What |
-| --- | --- |
-| `/playground/` | mode switch, feature toggles, themes, custom toolbar, document inspector, import/export, review, versions, a sample database |
-| `/examples/html/` | plain HTML page — no framework, no TypeScript, no build step |
-| `/examples/collab/` | two clients, presence, offline/reconnect (`?room=x` to use two tabs) |
-| `/examples/react/dist/` | React (Strict Mode) with a custom issue-reference node and async `#` menu — run `pnpm build:examples` first, or `pnpm --filter zeditor-example-react dev` |
-| `/examples/vue-vuetify/dist/` | Vue 3 with a Vuetify toolbar and a custom callout — same |
+| URL                           | What                                                                                                                                                      |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/playground/`                | mode switch, feature toggles, themes, custom toolbar, document inspector, import/export, review, versions, a sample database                              |
+| `/examples/html/`             | plain HTML page — no framework, no TypeScript, no build step                                                                                              |
+| `/examples/collab/`           | two clients, presence, offline/reconnect (`?room=x` to use two tabs)                                                                                      |
+| `/examples/react/dist/`       | React (Strict Mode) with a custom issue-reference node and async `#` menu — run `pnpm build:examples` first, or `pnpm --filter zeditor-example-react dev` |
+| `/examples/vue-vuetify/dist/` | Vue 3 with a Vuetify toolbar and a custom callout — same                                                                                                  |
 
 ## Commands
 
-| | |
-| --- | --- |
-| `pnpm build` | build the package (ESM entries, browser bundles, CSS, types) |
-| `pnpm build:examples` | build the React and Vue example apps |
-| `pnpm typecheck` | type-check the package and the React example |
-| `pnpm test` | unit, randomized and collaboration tests (Vitest, Node) |
-| `pnpm test:browser` | Playwright tests in Chromium, Firefox and WebKit (`pnpm --filter @buffmomo/zeditor exec playwright install` once) |
-| `pnpm bench` | benchmarks → `docs/benchmarks.md` |
-| `pnpm docs:api` | regenerate `docs/api-reference.md` from the sources |
-| `pnpm docs:check` | fail if anything public (exports, commands, events, toolbar items, options) is undocumented or the API reference is stale |
-| `pnpm pack:verify` | pack the tarball and verify it in clean consumer projects → `docs/pack-verify.json` |
-| `pnpm check` | all of the above except the benchmark |
-| `pnpm site` / `pnpm site:serve` | build the documentation website into `_site/` (after `pnpm build` and `pnpm build:examples`) / serve it at http://127.0.0.1:4180/ |
-| `pnpm release <patch\|minor\|major\|x.y.z>` | bump the version and date the changelog — see [RELEASING.md](RELEASING.md) |
+|                                             |                                                                                                                                   |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`                                | build the package (ESM entries, browser bundles, CSS, types)                                                                      |
+| `pnpm build:examples`                       | build the React and Vue example apps                                                                                              |
+| `pnpm typecheck`                            | type-check the package and the React example                                                                                      |
+| `pnpm test`                                 | unit, randomized and collaboration tests (Vitest, Node)                                                                           |
+| `pnpm test:browser`                         | Playwright tests in Chromium, Firefox and WebKit (`pnpm --filter @buffmomo/zeditor exec playwright install` once)                 |
+| `pnpm bench`                                | benchmarks → `docs/benchmarks.md`                                                                                                 |
+| `pnpm docs:api`                             | regenerate `docs/api-reference.md` from the sources                                                                               |
+| `pnpm docs:check`                           | fail if anything public (exports, commands, events, toolbar items, options) is undocumented or the API reference is stale         |
+| `pnpm pack:verify`                          | pack the tarball and verify it in clean consumer projects → `docs/pack-verify.json`                                               |
+| `pnpm check`                                | all of the above except the benchmark                                                                                             |
+| `pnpm site` / `pnpm site:serve`             | build the documentation website into `_site/` (after `pnpm build` and `pnpm build:examples`) / serve it at http://127.0.0.1:4180/ |
+| `pnpm release <patch\|minor\|major\|x.y.z>` | bump the version and date the changelog — see [RELEASING.md](RELEASING.md)                                                        |
 
 ## Repository layout
 
@@ -66,14 +66,12 @@ website/                 documentation website assets (CSS, JS); built by script
 ## Releases and the docs website
 
 - **Website**: every push to `main` builds the docs, playground and examples and deploys them to
-  GitHub Pages (`.github/workflows/pages.yml`). Enable it once under *Settings → Pages → Source:
-  GitHub Actions*.
+  GitHub Pages (`.github/workflows/pages.yml`). Enable it once under _Settings → Pages → Source:
+  GitHub Actions_.
 - **Releases**: `pnpm release minor` → `pnpm check` → commit → `git tag vX.Y.Z` →
   `git push --follow-tags`. The tag publishes to npm and creates the GitHub release
   (`.github/workflows/release.yml`).
 - Versioning policy, one-time npm setup and recovery steps: [RELEASING.md](RELEASING.md).
-
-The unscoped name `zeditor` is taken on npm, so the package is `@buffmomo/zeditor`.
 
 ## License
 
